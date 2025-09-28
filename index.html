@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Calendário Interativo de Outubro</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&display=swap" rel="stylesheet">
+    <!-- Chosen Palette: Harvest Spring -->
+    <!-- Application Structure Plan: A dashboard-style layout was chosen over a linear document to create an engaging, user-driven experience. The core is an an interactive calendar grid, supported by a dynamic details panel and a summary chart. The new 'Social Media Content' section is now fully interactive, featuring an input field to capture the user's niche. This information is used by JavaScript to dynamically generate tailored viral titles, copy, and nano-banana image prompts for key dates, making the content actionable and personalized. This design prioritizes user interaction and specialized utility. -->
+    <!-- Visualization & Content Choices: Report Info: List of dates/events -> Goal: Organize/Inform -> Viz: Interactive Calendar Grid + Details Panel -> Interaction: Click on day shows details; filters toggle event visibility -> Justification: More intuitive than tables. Library: Vanilla JS. | Report Info: Key Dates + User Niche -> Goal: Actionable Content/Engagement -> Viz: Personalized Content Cards -> Interaction: Text input triggers JS generation and UI update. -> Justification: Provides high-value, niche-specific marketing content. Library: HTML/Tailwind/JS Logic. -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        .calendar-grid {
+            grid-template-columns: repeat(7, minmax(0, 1fr));
+        }
+        .event-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            display: inline-block;
+            margin: 0 1px;
+        }
+        .bg-feriado { background-color: #ef4444; }
+        .bg-comemorativo { background-color: #3b82f6; }
+        .bg-religioso { background-color: #f97316; }
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 400px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 300px;
+            max-height: 400px;
+        }
+        @media (min-width: 768px) {
+            .chart-container {
+                height: 350px;
+            }
+        }
+        .social-card-icon {
+            font-size: 2.5rem;
+            line-height: 1;
+        }
+        .prompt-text {
+            color: #581c87; /* Purple for prompt text */
+            font-style: italic;
+        }
+    </style>
+</head>
+<body class="bg-amber-50 text-gray-800">
+    <div class="container mx-auto p-4 md:p-8">
+        <header class="text-center mb-8">
+            <h1 class="text-4xl md:text-5xl font-bold text-orange-900">Outubro: Mês da Primavera</h1>
+            <p class="mt-2 text-lg text-gray-600">Explore os eventos, feriados e a sazonalidade deste mês vibrante.</p>
+        </header>
+
+        <main>
+            <div class="bg-white rounded-2xl shadow-lg p-6 mb-8">
+                <h2 class="text-2xl font-bold text-orange-800 mb-4">Filtre os Eventos</h2>
+                <div id="filters" class="flex flex-wrap gap-2 justify-center">
+                    <button data-filter="all" class="filter-btn bg-orange-600 text-white px-4 py-2 rounded-full font-semibold shadow-md hover:bg-orange-700 transition-colors">Todos</button>
+                    <button data-filter="feriado" class="filter-btn bg-red-100 text-red-700 px-4 py-2 rounded-full font-semibold hover:bg-red-200 transition-colors">Feriados Nacionais</button>
+                    <button data-filter="comemorativo" class="filter-btn bg-blue-100 text-blue-700 px-4 py-2 rounded-full font-semibold hover:bg-blue-200 transition-colors">Datas Comemorativas</button>
+                    <button data-filter="religioso" class="filter-btn bg-orange-100 text-orange-700 px-4 py-2 rounded-full font-semibold hover:bg-orange-200 transition-colors">Dias Santos</button>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                <div class="lg:col-span-2 bg-white rounded-2xl shadow-lg p-6">
+                    <div id="calendar-header" class="flex justify-between items-center mb-4">
+                        <h2 class="text-2xl font-bold text-orange-800">Calendário de Outubro</h2>
+                    </div>
+                    <div class="grid calendar-grid font-medium text-center text-gray-500 mb-2">
+                        <div>Dom</div><div>Seg</div><div>Ter</div><div>Qua</div><div>Qui</div><div>Sex</div><div>Sáb</div>
+                    </div>
+                    <div id="calendar-grid" class="grid calendar-grid gap-1"></div>
+                </div>
+
+                <div id="details-panel" class="bg-white rounded-2xl shadow-lg p-6 h-fit">
+                    <h3 class="text-xl font-bold text-orange-800 mb-4">Detalhes do Dia</h3>
+                    <div id="details-content" class="text-gray-600">
+                        <p>Clique em um dia no calendário para ver os eventos.</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-8 mt-8">
+                 <div class="bg-white rounded-2xl shadow-lg p-6">
+                    <h2 class="text-2xl font-bold text-orange-800 mb-4 text-center">Resumo do Mês</h2>
+                    <p class="text-center text-gray-600 mb-4">Esta visualização mostra a proporção dos diferentes tipos de eventos que ocorrem em Outubro. Passe o mouse sobre as seções para mais detalhes.</p>
+                    <div class="chart-container">
+                        <canvas id="eventsChart"></canvas>
+                    </div>
+                </div>
+                <div class="bg-white rounded-2xl shadow-lg p-6">
+                    <h2 class="text-2xl font-bold text-orange-800 mb-4 text-center">Sazonalidade da Primavera</h2>
+                    <p class="text-center text-gray-600 mb-6">Outubro é o auge da primavera no Brasil, trazendo uma abundância de frutas e vegetais frescos. É uma ótima época para aproveitar os produtos da estação.</p>
+                    <div class="space-y-4">
+                        <div>
+                            <h3 class="font-bold text-lg text-orange-700">🍉 Frutas em Alta</h3>
+                            <p class="text-gray-600">Manga, Melancia, Pêssego, Nectarina, Jabuticaba.</p>
+                        </div>
+                        <div>
+                            <h3 class="font-bold text-lg text-emerald-700">🎃 Legumes e Verduras</h3>
+                            <p class="text-gray-600">Abóbora, Abobrinha, Couve-flor, Cenoura, Espinafre, Beterraba.</p>
+                        </div>
+                        <div>
+                             <h3 class="font-bold text-lg text-sky-700">☀️ Características do Clima</h3>
+                            <p class="text-gray-600">Temperaturas em elevação, aumento gradual das chuvas e dias mais longos e ensolarados, ideais para atividades ao ar livre.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="mt-8 bg-white rounded-2xl shadow-lg p-6">
+                <h2 class="text-3xl font-bold text-orange-900 mb-4 text-center">Gerador de Conteúdo para Redes Sociais</h2>
+                <p class="text-center text-gray-600 mb-6">Insira seu nicho de mercado abaixo para gerar ideias de posts personalizadas para as datas-chave de Outubro, incluindo **prompts otimizados para o modelo nano-banana**.</p>
+                
+                <div class="flex flex-col sm:flex-row gap-4 mb-8 max-w-2xl mx-auto">
+                    <input type="text" id="niche-input" placeholder="Ex: Culinária Saudável, Agência de Viagens, Moda Fitness..." class="flex-grow p-3 border-2 border-amber-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500">
+                    <button id="generate-button" onclick="handleContentGeneration()" class="bg-orange-600 text-white font-bold px-6 py-3 rounded-lg shadow-md hover:bg-orange-700 transition-colors whitespace-nowrap">
+                        Gerar Ideias
+                    </button>
+                </div>
+
+                <div id="content-status" class="text-center text-red-500 mb-4 font-semibold hidden">Por favor, insira um nicho válido para gerar o conteúdo.</div>
+
+                <div id="social-content-container" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                    <!-- Post 1: Dia Mundial dos Animais / São Francisco de Assis (04/10) -->
+                    <div id="post-04-10" class="bg-amber-50 rounded-xl shadow-inner p-5 border-t-4 border-emerald-500 min-h-[250px] flex flex-col justify-between">
+                        <div class="text-center mb-4">
+                            <span class="social-card-icon">🐾</span>
+                            <h4 class="font-bold text-lg text-gray-700 mt-2">04/10 | Dia dos Animais</h4>
+                        </div>
+                         <p class="text-center text-gray-500">Insira seu nicho acima para personalizar esta sugestão.</p>
+                    </div>
+
+                    <!-- Post 2: Feriado Dia das Crianças / N. Sra. Aparecida (12/10) -->
+                    <div id="post-12-10" class="bg-amber-50 rounded-xl shadow-inner p-5 border-t-4 border-red-500 min-h-[250px] flex flex-col justify-between">
+                        <div class="text-center mb-4">
+                            <span class="social-card-icon">👧</span>
+                            <h4 class="font-bold text-lg text-gray-700 mt-2">12/10 | Feriado Nacional</h4>
+                        </div>
+                        <p class="text-center text-gray-500">Insira seu nicho acima para personalizar esta sugestão.</p>
+                    </div>
+                    
+                    <!-- Post 3: Dia do Professor (15/10) -->
+                    <div id="post-15-10" class="bg-amber-50 rounded-xl shadow-inner p-5 border-t-4 border-blue-500 min-h-[250px] flex flex-col justify-between">
+                        <div class="text-center mb-4">
+                            <span class="social-card-icon">👨‍🏫</span>
+                            <h4 class="font-bold text-lg text-gray-700 mt-2">15/10 | Dia do Professor</h4>
+                        </div>
+                         <p class="text-center text-gray-500">Insira seu nicho acima para personalizar esta sugestão.</p>
+                    </div>
+
+                    <!-- Post 4: Halloween / Dia das Bruxas (31/10) -->
+                    <div id="post-31-10" class="bg-amber-50 rounded-xl shadow-inner p-5 border-t-4 border-orange-500 min-h-[250px] flex flex-col justify-between">
+                        <div class="text-center mb-4">
+                            <span class="social-card-icon">🎃</span>
+                            <h4 class="font-bold text-lg text-gray-700 mt-2">31/10 | Dia das Bruxas</h4>
+                        </div>
+                        <p class="text-center text-gray-500">Insira seu nicho acima para personalizar esta sugestão.</p>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        const events = [
+            { day: 1, title: 'Dia Internacional do Idoso', type: 'comemorativo', description: 'Também é celebrado o Dia Mundial do Vegetarianismo.' },
+            { day: 2, title: 'Santos Anjos da Guarda', type: 'religioso', description: 'Celebração litúrgica da Igreja Católica.' },
+            { day: 3, title: 'Dia Mundial do Dentista', type: 'comemorativo', description: '' },
+            { day: 4, title: 'Dia Mundial dos Animais', type: 'comemorativo', description: 'Data para conscientização sobre os direitos dos animais.' },
+            { day: 4, title: 'São Francisco de Assis', type: 'religioso', description: 'Padroeiro dos animais e da ecologia.' },
+            { day: 5, title: 'Dia Mundial dos Professores', type: 'comemorativo', description: 'No Brasil, a data é comemorada em 15 de Outubro.' },
+            { day: 7, title: 'Nossa Senhora do Rosário', type: 'religioso', description: 'Outubro é conhecido como o Mês do Rosário.' },
+            { day: 12, title: 'Nossa Senhora Aparecida', type: 'feriado', description: 'Padroeira do Brasil. Feriado Nacional.' },
+            { day: 12, title: 'Dia das Crianças', type: 'feriado', description: 'Feriado Nacional celebrado junto com o dia da Padroeira.' },
+            { day: 15, title: 'Dia do Professor', type: 'comemorativo', description: 'Homenagem aos profissionais da educação no Brasil.' },
+            { day: 15, title: 'Santa Teresa de Jesus', type: 'religioso', description: 'Doutora da Igreja.' },
+            { day: 18, title: 'Dia do Médico', type: 'comemorativo', description: '' },
+            { day: 18, title: 'São Lucas, Evangelista', type: 'religioso', description: 'Padroeiro dos médicos.' },
+            { day: 20, title: 'Dia do Arquivista', type: 'comemorativo', description: '' },
+            { day: 22, title: 'São João Paulo II', type: 'religioso', description: 'Celebração litúrgica.' },
+            { day: 23, title: 'Dia do Aviador e da Força Aérea Brasileira', type: 'comemorativo', description: '' },
+            { day: 24, title: 'Dia das Nações Unidas (ONU)', type: 'comemorativo', description: '' },
+            { day: 28, title: 'Dia do Servidor Público', type: 'comemorativo', description: 'Ponto facultativo em muitas repartições públicas.' },
+            { day: 28, title: 'São Simão e São Judas, Apóstolos', type: 'religioso', description: '' },
+            { day: 29, title: 'Dedicação da Basílica de Latrão', type: 'religioso', description: 'Considerada a "mãe" de todas as igrejas do mundo.' },
+            { day: 31, title: 'Dia das Bruxas (Halloween)', type: 'comemorativo', description: 'Data muito celebrada em diversos países, com tradições de fantasias e doces.' },
+            { day: 31, title: 'Dia Nacional da Poesia', type: 'comemorativo', description: '' },
+        ];
+
+        let currentFilter = 'all';
+        let selectedDay = null;
+
+        const calendarGrid = document.getElementById('calendar-grid');
+        const detailsContent = document.getElementById('details-content');
+        const filterButtons = document.querySelectorAll('.filter-btn');
+        const nicheInput = document.getElementById('niche-input');
+        const contentStatus = document.getElementById('content-status');
+
+        function renderCalendar() {
+            const year = new Date().getFullYear();
+            const month = 9; 
+            const firstDay = new Date(year, month, 1).getDay();
+            const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+            calendarGrid.innerHTML = '';
+
+            for (let i = 0; i < firstDay; i++) {
+                calendarGrid.innerHTML += '<div></div>';
+            }
+
+            for (let day = 1; day <= daysInMonth; day++) {
+                const dayCell = document.createElement('div');
+                const dayEvents = events.filter(e => e.day === day && (currentFilter === 'all' || e.type === currentFilter || (currentFilter === 'feriado' && e.type === 'feriado')));
+
+                dayCell.className = 'p-2 h-20 md:h-24 border border-amber-100 rounded-lg flex flex-col items-center cursor-pointer transition-colors';
+                if(selectedDay === day) {
+                    dayCell.classList.add('bg-orange-200', 'border-orange-400');
+                } else {
+                     dayCell.classList.add('hover:bg-amber-100');
+                }
+
+                const dayNumber = document.createElement('span');
+                dayNumber.className = 'font-bold';
+                dayNumber.textContent = day;
+                dayCell.appendChild(dayNumber);
+
+                if (dayEvents.length > 0) {
+                    dayCell.addEventListener('click', () => {
+                        selectedDay = day;
+                        renderCalendar();
+                        updateDetailsPanel(day);
+                    });
+
+                    const dotsContainer = document.createElement('div');
+                    dotsContainer.className = 'flex flex-wrap justify-center mt-1';
+                    
+                    const uniqueEventTypes = [...new Set(dayEvents.map(e => e.type))];
+                    uniqueEventTypes.forEach(type => {
+                        const dot = document.createElement('span');
+                        dot.className = `event-dot bg-${type}`;
+                        dotsContainer.appendChild(dot);
+                    });
+                    dayCell.appendChild(dotsContainer);
+                } else {
+                     dayCell.classList.add('text-gray-400');
+                }
+
+                calendarGrid.appendChild(dayCell);
+            }
+        }
+
+        function updateDetailsPanel(day) {
+            const dayEvents = events.filter(e => e.day === day);
+            if (dayEvents.length > 0) {
+                detailsContent.innerHTML = `<h4 class="font-bold text-lg mb-2">Eventos de ${day} de Outubro</h4>`;
+                dayEvents.forEach(event => {
+                    let typeClass = '';
+                    switch (event.type) {
+                        case 'feriado': typeClass = 'text-red-600'; break;
+                        case 'comemorativo': typeClass = 'text-blue-600'; break;
+                        case 'religioso': typeClass = 'text-orange-600'; break;
+                    }
+                    detailsContent.innerHTML += `
+                        <div class="mb-3">
+                            <p class="font-semibold ${typeClass}">${event.title}</p>
+                            <p class="text-sm">${event.description}</p>
+                        </div>
+                    `;
+                });
+            } else {
+                detailsContent.innerHTML = `<p>Nenhum evento registrado para o dia ${day}.</p>`;
+            }
+        }
+
+        function setupFilters() {
+            filterButtons.forEach(button => {
+                button.addEventListener('click', () => {
+                    currentFilter = button.dataset.filter;
+                    filterButtons.forEach(btn => {
+                        btn.classList.remove('bg-orange-600', 'text-white');
+                        btn.classList.add(btn.dataset.filter === 'feriado' ? 'bg-red-100' : (btn.dataset.filter === 'comemorativo' ? 'bg-blue-100' : 'bg-orange-100'), 
+                                          btn.dataset.filter === 'feriado' ? 'text-red-700' : (btn.dataset.filter === 'comemorativo' ? 'text-blue-700' : 'text-orange-700'));
+                    });
+                    button.classList.add('bg-orange-600', 'text-white');
+                    button.classList.remove('bg-red-100', 'bg-blue-100', 'bg-orange-100', 'text-red-700', 'text-blue-700', 'text-orange-700');
+                    selectedDay = null;
+                    detailsContent.innerHTML = '<p>Clique em um dia no calendário para ver os eventos.</p>';
+                    renderCalendar();
+                });
+            });
+        }
+        
+        function renderChart() {
+            const ctx = document.getElementById('eventsChart').getContext('2d');
+            const eventCounts = events.reduce((acc, event) => {
+                const type = event.type === 'feriado' ? 'Feriados' : (event.type === 'comemorativo' ? 'Comemorativo' : 'Religioso');
+                acc[type] = (acc[type] || 0) + 1;
+                return acc;
+            }, {});
+
+            new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: Object.keys(eventCounts),
+                    datasets: [{
+                        label: 'Nº de Eventos',
+                        data: Object.values(eventCounts),
+                        backgroundColor: [
+                            '#ef4444',
+                            '#3b82f6',
+                            '#f97316'
+                        ],
+                        borderColor: '#ffffff',
+                        borderWidth: 3
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    let label = context.label || '';
+                                    if (label) {
+                                        label += ': ';
+                                    }
+                                    if (context.parsed !== null) {
+                                        label += context.parsed + ' evento(s)';
+                                    }
+                                    return label;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // --- Lógica de Geração de Conteúdo Otimizada por Nicho ---
+
+        function generateContentForNiche(niche, date, icon) {
+            niche = niche.toLowerCase().trim();
+            let title = '';
+            let prompt = '';
+            let copy = '';
+            let theme = '';
+
+            // Lógica de mapeamento para datas e temas
+            switch (date) {
+                case '04/10': theme = 'Dia dos Animais/Natureza'; break;
+                case '12/10': theme = 'Dia das Crianças/Feriado'; break;
+                case '15/10': theme = 'Dia do Professor/Conhecimento'; break;
+                case '31/10': theme = 'Halloween/Terror/Festa'; break;
+                default: return null;
+            }
+
+            // Lógica para Nichos Específicos (Nicho de Exemplo: Culinária Saudável)
+            if (niche.includes('culinária') || niche.includes('saudável') || niche.includes('receitas')) {
+                switch (date) {
+                    case '04/10':
+                        title = 'Receitas Veganas que Seu Pet Aprovaria!';
+                        prompt = `A top-down photo of a colorful, artisanal vegan bowl filled with seasonal October ingredients (pumpkins, herbs, chickpeas). Next to it, a small, elegant sign reads "Animal Friendly." Bright, clean food photography style.`;
+                        copy = `Hoje é Dia Mundial dos Animais! 🐾 Que tal celebrar com um prato 100% plant-based que faz bem para você e para o planeta? 🌱 Marque um amigo que ama a natureza! #CulinariaSaudavel #Vegan`;
+                        break;
+                    case '12/10':
+                        title = 'Diversão na Cozinha: Receita de Feriado!';
+                        prompt = `A vibrant, fun scene of small hands (a child's and an adult's) enthusiastically decorating healthy, brightly colored fruit skewers that resemble playful characters. Bright kitchen setting, shallow depth of field.`;
+                        copy = `Feriado é sinônimo de cozinhar junto! 👧🧑‍🍳 Prepare este lanche saudável e nutritivo que a criançada vai amar. Qual seu ingrediente secreto? ✨ #DiaDasCriancas #ReceitaFacil`;
+                        break;
+                    case '15/10':
+                        title = 'O Alimento do Foco: Fuel Para o Cérebro!';
+                        prompt = `A serene, academic setting featuring a steaming cup of antioxidant-rich herbal tea and a perfectly portioned, bright lunchbox with whole grains and greens on an old wooden desk. Soft natural light, focus on clean eating for energy.`;
+                        copy = `Parabéns a todos os mestres! 🍎 Para manter o foco e a energia nas aulas, a alimentação é chave. Descubra os 3 melhores alimentos para turbinar o cérebro. 🧠💪 #DiaDoProfessor #AlimentacaoSaudavel`;
+                        break;
+                    case '31/10':
+                        title = 'Doces ou Travessuras SAUDÁVEIS?';
+                        prompt = `A spooky, yet delicious-looking, close-up photograph of carved mini-pumpkins (jack-o'-lanterns) filled with healthy, vibrant purple and orange fruit smoothie bowls. Dark atmosphere with subtle, warm candle glow.`;
+                        copy = `O Halloween chegou, mas a saúde fica! 🎃 Troque os doces tradicionais por esta opção deliciosa e zero culpa. Qual sua fantasia favorita? 👻🍬 #HalloweenSaudavel #SemAcucar`;
+                        break;
+                }
+            } 
+            // Lógica para Nichos Genéricos (Fallback)
+            else {
+                switch (date) {
+                    case '04/10':
+                        title = 'A Voz de Quem Não Fala.';
+                        prompt = `A hyper-realistic, high-detail portrait of a ${niche} themed pet (e.g., a dog wearing a small logo item, or a cat near a product). Soft focus background, cinematic lighting. 3D render.`;
+                        copy = `Hoje celebramos a vida e a importância de todos os animais. Lembre-se: cuidar é um ato de amor e responsabilidade. Marque quem ama seu bichinho! 🐾❤️🌍`;
+                        break;
+                    case '12/10':
+                        title = 'O Feriado Mais Esperado Chegou!';
+                        prompt = `A whimsical, colorful illustration of children playing with a ${niche}-themed toy (or wearing a piece of ${niche}-themed clothing). Bright and joyful colors, storybook style.`;
+                        copy = `Alegria, fé e muita diversão! Que o feriado de 12 de Outubro seja mágico e cheio de paz. Não se esqueça de honrar a Padroeira! ✨🙏🎈`;
+                        break;
+                    case '15/10':
+                        title = 'Meu Mestre, Meu Herói.';
+                        prompt = `A minimalist, artistic photograph of a vintage fountain pen resting on an open, worn notebook, beside a glowing lightbulb filament, incorporating a subtle visual element related to ${niche}. Warm sepia tones, shallow depth of field.`;
+                        copy = `O futuro é construído em sala de aula. Gratidão a quem transforma vidas e planta conhecimento todos os dias. Marque seu professor inesquecível! 🍎📚🧠`;
+                        break;
+                    case '31/10':
+                        title = 'Doces ou Travessuras? O Halloween Chegou!';
+                        prompt = `A dark, atmospheric scene of a friendly, carved pumpkin on a wooden porch, illuminated by a flickering candle inside. Spooky mist surrounds the foreground, featuring a product or concept related to ${niche} subtly incorporated into the scene. Cinematic lighting, wide aperture.`;
+                        copy = `Hora de vestir a fantasia e liberar a criatividade! Qual seu doce favorito para essa noite? Comente com sua melhor fantasia! 🎃🍬👻`;
+                        break;
+                }
+            }
+
+            return { title, prompt, copy, theme };
+        }
+
+        function handleContentGeneration() {
+            const niche = nicheInput.value;
+            contentStatus.classList.add('hidden');
+            
+            if (!niche || niche.trim().length < 3) {
+                contentStatus.textContent = 'Por favor, insira um nicho válido para gerar o conteúdo.';
+                contentStatus.classList.remove('hidden');
+                return;
+            }
+
+            const dates = [
+                { id: 'post-04-10', date: '04/10', icon: '🐾', border: 'emerald-500' },
+                { id: 'post-12-10', date: '12/10', icon: '👧', border: 'red-500' },
+                { id: 'post-15-10', date: '15/10', icon: '👨‍🏫', border: 'blue-500' },
+                { id: 'post-31-10', date: '31/10', icon: '🎃', border: 'orange-500' }
+            ];
+
+            dates.forEach(({ id, date, icon, border }) => {
+                const content = generateContentForNiche(niche, date, icon);
+                const postElement = document.getElementById(id);
+
+                if (postElement && content) {
+                    postElement.className = `bg-white rounded-xl shadow-lg p-5 border-t-4 border-${border} min-h-[250px] flex flex-col justify-between`;
+                    postElement.innerHTML = `
+                        <div class="text-center mb-4">
+                            <span class="social-card-icon">${icon}</span>
+                            <h4 class="font-bold text-lg text-gray-700 mt-2">${date} | ${content.theme.split('/')[0]}</h4>
+                        </div>
+                        <p class="text-sm font-semibold text-orange-600 mb-2">Título Viral: ${content.title}</p>
+                        <p class="text-sm text-gray-500 mb-3 prompt-text">
+                            **Prompt Nano-Banana:** "${content.prompt}"
+                        </p>
+                        <hr class="mb-3">
+                        <p class="text-sm text-gray-700">
+                            **Copywriting:** ${content.copy}
+                        </p>
+                    `;
+                }
+            });
+        }
+        // --- Fim da Lógica de Geração de Conteúdo Otimizada por Nicho ---
+
+
+        document.addEventListener('DOMContentLoaded', () => {
+            renderCalendar();
+            setupFilters();
+            renderChart();
+            // Inicializa com o conteúdo vazio/placeholder
+            handleContentGeneration(); 
+        });
+    </script>
+</body>
+</html>
